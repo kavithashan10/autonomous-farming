@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Farm Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6f1;--card:#fff;--ink:#1c2a1e;--mute:#6b7a6d;--line:#e2e7dc;
+  --green:#2f7d3b;--green-soft:#e3f1e2;--blue:#2b7bb9;--amber:#d98e04;--red:#c0392b;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121a14;--card:#1b261e;--ink:#e8f0e8;--mute:#93a595;--line:#2b3a2e;--green:#5fb46c;--green-soft:#22382a;--blue:#5aa8e0;--amber:#f0b23a;--red:#e8705f}
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;justify-content:center}
+#app{width:100%;max-width:480px;min-height:100vh;display:flex;flex-direction:column;position:relative}
+header{padding:16px 16px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header h1{font-size:20px;font-weight:700}
+header small{color:var(--mute);font-size:12px;display:block}
+.mode{display:flex;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:3px}
+.mode button{border:0;background:none;color:var(--mute);font:600 12px Inter;padding:6px 10px;border-radius:16px;cursor:pointer}
+.mode button.on{background:var(--green);color:#fff}
+main{flex:1;padding:8px 16px 88px;overflow-y:auto}
+nav{position:fixed;bottom:0;width:100%;max-width:480px;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--mute);font:600 11px Inter;padding:10px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button .ic{font-size:20px}
+nav button.on{color:var(--green)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:14px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{font-size:22px;display:block}
+.stat span{font-size:11px;color:var(--mute)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.muted{color:var(--mute);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 12px Inter;padding:7px 12px;border-radius:10px;cursor:pointer}
+.btn.p{background:var(--green);border-color:var(--green);color:#fff}
+.btn.b{background:var(--blue);border-color:var(--blue);color:#fff}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.bar{height:8px;background:var(--line);border-radius:6px;position:relative;margin:8px 0 4px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--blue)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.pill{font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;background:var(--green-soft);color:var(--green)}
+.pill.w{background:#fdf0d5;color:#8a5a00}
+.log li{list-style:none;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log time{color:var(--mute);font-size:11px;margin-right:6px}
+.decision{border-left:4px solid var(--amber)}
+.field{cursor:pointer}
+svg text{font-family:Inter,sans-serif}
+.chat{display:flex;flex-direction:column;gap:8px;min-height:50vh}
+.msg{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.4}
+.msg.u{align-self:flex-end;background:var(--green);color:#fff}
+.msg.a{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 12px Inter;padding:6px 10px;border-radius:14px;cursor:pointer}
+.compose{position:fixed;bottom:58px;width:100%;max-width:480px;display:flex;gap:8px;padding:8px 16px;background:var(--bg)}
+.compose input{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:10px 14px;font:14px Inter}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1}
+.seg .btn.on{background:var(--green);color:#fff;border-color:var(--green)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div><h1>Farm Pilot</h1><small id="clock"></small></div>
+    <div class="mode" id="mode"></div>
+  </header>
+  <main id="view"></main>
+  <nav id="nav"></nav>
+</div>
+
+<script>
+// ---------- sample state ----------
+const S = {
+  tab: 'today', mode: 'ask', tick: 0, selField: null, layer: 'moisture',
+  weather: { temp: 31, rain: 70, rainAt: '5 pm', wind: 12 },
+  fields: [
+    { id: 'north', name: 'North Paddy',  crop: 'Paddy',      ha: 6.2, moist: 48, target: 65, ndvi: 0.71, irrigating: false, x: 0, y: 0 },
+    { id: 'east',  name: 'East Groundnut', crop: 'Groundnut', ha: 4.5, moist: 38, target: 45, ndvi: 0.62, irrigating: false, x: 1, y: 0 },
+    { id: 'orch',  name: 'Orchard Row',  crop: 'Banana',     ha: 5.1, moist: 33, target: 55, ndvi: 0.58, irrigating: false, x: 0, y: 1 },
+    { id: 'south', name: 'South Maize',  crop: 'Maize',      ha: 7.0, moist: 44, target: 50, ndvi: 0.76, irrigating: false, x: 1, y: 1 },
+  ],
+  machines: [
+    { id: 'tractor', name: 'Autonomous Tractor', icon: '🚜', task: 'Ploughing',        field: 'south', progress: 42, energy: 71, unit: 'Fuel',    state: 'working' },
+    { id: 'drone',   name: 'Scouting Drone',     icon: '🛸', task: 'Scouting',         field: 'east',  progress: 18, energy: 83, unit: 'Battery', state: 'working' },
+    { id: 'sprayer', name: 'Sprayer Robot',      icon: '🤖', task: 'Spraying',         field: 'orch',  progress: 66, energy: 54, unit: 'Battery', state: 'working' },
+    { id: 'rover',   name: 'Soil Rover',         icon: '🛻', task: 'Idle at base',     field: null,    progress: 0,  energy: 96, unit: 'Battery', state: 'idle' },
+  ],
+  decisions: [
+    { id: 1, text: 'Rain is likely at 5 pm. Skip irrigating North Paddy today?', yes: 'Skip irrigation', no: 'Irrigate anyway', act: 'skipNorth' },
+    { id: 2, text: 'Orchard Row is 22% below target. Start irrigation now?', yes: 'Start', no: 'Not now', act: 'irrigOrch' },
+  ],
+  log: [],
+  chat: [{ who: 'a', text: 'Hi! Ask me about your fields, e.g. "Which field needs water?" or say "Irrigate Orchard Row".' }],
+  trend: {}, cells: {},
+};
+
+// 14-day trend + moisture/NDVI cell grids (6x5 per field)
+S.fields.forEach(f => {
+  S.trend[f.id] = Array.from({ length: 14 }, (_, i) => Math.max(15, Math.min(85, f.moist + Math.sin(i / 2 + f.x) * 8 + (13 - i) * 0.4)));
+  S.cells[f.id] = Array.from({ length: 30 }, (_, i) => ({ m: (Math.sin(i * 1.7 + f.y) + Math.cos(i * .9 + f.x)) * 7, n: (Math.sin(i * 2.1) ) * .12 }));
+});
+
+const $ = s => document.querySelector(s);
+const fld = id => S.fields.find(f => f.id === id);
+const mach = id => S.machines.find(m => m.id === id);
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+const time = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function addLog(t) { S.log.unshift({ t: time(), text: t }); S.log = S.log.slice(0, 30); }
+function waterNeed(f) { return Math.max(0, Math.round((f.target - f.moist) * f.ha * 4.2)); } // m3, rough sample
+function startIrrig(id) { const f = fld(id); f.irrigating = true; addLog('Started irrigation on ' + f.name); }
+function stopIrrig(id) { const f = fld(id); f.irrigating = false; addLog('Stopped irrigation on ' + f.name); }
+
+// ---------- decisions ----------
+function resolve(id, yes) {
+  const d = S.decisions.find(x => x.id === id); if (!d) return;
+  if (d.act === 'skipNorth') { yes ? (stopIrrig('north'), addLog('Skipped North Paddy irrigation, rain expected')) : startIrrig('north'); }
+  if (d.act === 'irrigOrch') { yes ? startIrrig('orch') : addLog('Postponed Orchard Row irrigation'); }
+  S.decisions = S.decisions.filter(x => x.id !== id);
+  render();
+}
+function setMode(m) {
+  S.mode = m;
+  if (m === 'auto' && S.decisions.length) {
+    [...S.decisions].forEach(d => resolve(d.id, true));
+    addLog('Autopilot approved pending decisions');
+  }
+  render();
+}
+
+// ---------- fleet ----------
+function machineCmd(id, cmd) {
+  const m = mach(id);
+  if (cmd === 'pause') { m.state = 'paused'; m.task = 'Paused'; addLog(m.name + ' paused'); }
+  if (cmd === 'resume') { m.state = 'working'; m.task = m.lastTask || 'Working'; addLog(m.name + ' resumed'); }
+  if (cmd === 'base') { m.lastTask = m.lastTask || m.task; m.state = 'returning'; m.task = 'Returning to base'; addLog(m.name + ' sent to base'); }
+  if (cmd === 'dispatch') { m.state = 'working'; m.field = m.field || [...S.fields].sort((a, b) => a.moist - b.moist)[0].id; m.task = 'Soil sampling'; m.progress = 0; addLog(m.name + ' dispatched to ' + fld(m.field).name); }
+  render();
+}
+function sendDrone(fieldId) {
+  const m = mach('drone'); m.state = 'working'; m.field = fieldId; m.task = 'Scouting'; m.progress = 0;
+  addLog('Drone sent to scout ' + fld(fieldId).name); render();
+}
+
+// ---------- simulation tick ----------
+setInterval(() => {
+  S.tick++;
+  S.fields.forEach(f => {
+    f.moist = clampN(f.moist + (f.irrigating ? 0.9 : -0.12), 10, 90);
+    if (f.irrigating && f.moist >= f.target + 3) { f.irrigating = false; addLog(f.name + ' reached target, irrigation stopped'); }
+    S.trend[f.id].push(f.moist); S.trend[f.id].shift();
+  });
+  S.machines.forEach(m => {
+    if (m.state === 'working') {
+      m.progress = Math.min(100, m.progress + 0.8);
+      m.energy = Math.max(0, m.energy - 0.12);
+      if (m.progress >= 100) { m.state = 'idle'; m.task = 'Idle at base'; m.field = null; m.progress = 0; addLog(m.name + ' finished its job'); }
+    } else if (m.state === 'returning') {
+      m.progress = Math.max(0, m.progress - 4);
+      if (m.progress <= 0) { m.state = 'idle'; m.task = 'Idle at base'; m.field = null; }
+    } else if (m.state === 'idle') m.energy = Math.min(100, m.energy + 0.3);
+  });
+  render();
+}, 2000);
+
+// ---------- views ----------
+function viewToday() {
+  const working = S.machines.filter(m => m.state === 'working').length;
+  const avg = Math.round(S.fields.reduce((a, f) => a + f.moist, 0) / S.fields.length);
+  const area = S.fields.reduce((a, f) => a + f.ha, 0).toFixed(1);
+  return `
+  <div class="stats">
+    <div class="stat"><b>${working}/${S.machines.length}</b><span>Machines working</span></div>
+    <div class="stat"><b>${avg}%</b><span>Avg moisture</span></div>
+    <div class="stat"><b>${area}</b><span>Hectares</span></div>
+  </div>
+  <div class="card"><h2>Needs your call</h2>
+    ${S.decisions.length ? S.decisions.map(d => `
+      <div class="card decision" style="margin-bottom:8px"><div style="font-size:14px">${d.text}</div>
+      <div class="btns"><button class="btn p" onclick="resolve(${d.id},true)">${d.yes}</button><button class="btn" onclick="resolve(${d.id},false)">${d.no}</button></div></div>`).join('')
+      : '<div class="muted">Nothing waiting. The assistant is handling things.</div>'}
+  </div>
+  <div class="card"><div class="row"><h2 style="margin:0">Weather</h2><span class="pill w">${S.weather.rain}% rain at ${S.weather.rainAt}</span></div>
+    <div class="muted" style="margin-top:8px">${S.weather.temp}°C · wind ${S.weather.wind} km/h</div></div>
+  <div class="card"><h2>What the assistant did</h2>
+    <ul class="log">${S.log.length ? S.log.map(l => `<li><time>${l.t}</time>${l.text}</li>`).join('') : '<li class="muted">No actions yet.</li>'}</ul></div>`;
+}
+
+function spark(vals, color) {
+  const w = 280, h = 60, mn = Math.min(...vals), mx = Math.max(...vals), r = mx - mn || 1;
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * w).toFixed(1)},${(h - (v - mn) / r * (h - 8) - 4).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="60"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+}
+
+function viewFields() {
+  return S.fields.map(f => {
+    const open = S.selField === f.id;
+    const low = f.moist < f.target - 8;
+    return `<div class="card field" onclick="S.selField=${open ? 'null' : `'${f.id}'`};render()">
+      <div class="row"><div><b>${f.name}</b><div class="muted">${f.crop} · ${f.ha} ha</div></div>
+        <span class="pill ${low ? 'w' : ''}">${f.irrigating ? 'Irrigating' : low ? 'Dry' : 'OK'}</span></div>
+      <div class="bar"><i style="width:${f.moist}%"></i><u style="left:${f.target}%"></u></div>
+      <div class="row muted"><span>Moisture ${f.moist.toFixed(0)}%</span><span>Target ${f.target}%</span></div>
+      ${open ? `
+        <div style="margin-top:10px" class="muted">14-day moisture</div>${spark(S.trend[f.id], 'var(--blue)')}
+        <div class="row" style="margin-top:6px"><span>Plant health (NDVI)</span><b>${f.ndvi.toFixed(2)}</b></div>
+        <div class="row" style="margin-top:4px"><span>Estimated water need</span><b>${waterNeed(f)} m³</b></div>
+        <div class="btns" onclick="event.stopPropagation()">
+          ${f.irrigating ? `<button class="btn" onclick="stopIrrig('${f.id}');render()">Stop irrigation</button>` : `<button class="btn b" onclick="startIrrig('${f.id}');render()">Start irrigation</button>`}
+          <button class="btn" onclick="sendDrone('${f.id}')">Send drone</button>
+        </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function viewFleet() {
+  return S.machines.map(m => `
+    <div class="card"><div class="row"><div><b>${m.icon} ${m.name}</b><div class="muted">${m.task}${m.field ? ' · ' + fld(m.field).name : ''}</div></div>
+      <span class="pill ${m.state === 'paused' ? 'w' : ''}">${m.state}</span></div>
+      <div class="bar"><i style="width:${m.progress}%;background:var(--green)"></i></div>
+      <div class="row muted"><span>Progress ${m.progress.toFixed(0)}%</span><span>${m.unit} ${m.energy.toFixed(0)}%</span></div>
+      <div class="btns">
+        ${m.state === 'working' ? `<button class="btn" onclick="machineCmd('${m.id}','pause')">Pause</button>` : ''}
+        ${m.state === 'paused' ? `<button class="btn p" onclick="machineCmd('${m.id}','resume')">Resume</button>` : ''}
+        ${m.state === 'working' || m.state === 'paused' ? `<button class="btn" onclick="machineCmd('${m.id}','base')">Send to base</button>` : ''}
+        ${m.state === 'idle' ? `<button class="btn p" onclick="machineCmd('${m.id}','dispatch')">Dispatch</button>` : ''}
+      </div></div>`).join('');
+}
+
+function cellColor(f, c, layer) {
+  if (layer === 'plain') return 'var(--green-soft)';
+  if (layer === 'moisture') { const v = clampN(f.moist + c.m, 0, 100) / 100; return `hsl(${30 + v * 190},60%,${70 - v * 25}%)`; }
+  const v = clampN(f.ndvi + c.n, 0.2, 0.95); return `hsl(${60 + (v - .2) * 100},55%,${72 - (v - .2) * 45}%)`;
+}
+function viewMap() {
+  const W = 340, H = 330, fw = 150, fh = 135, gx = 14, gy = 24;
+  const pos = f => ({ x: 10 + f.x * (fw + gx + 6), y: 10 + f.y * (fh + gy) });
+  let svg = `<svg viewBox="0 0 ${W} ${H + 20}" width="100%" style="border-radius:12px;background:var(--bg)">
+    <rect x="${W / 2 - 4}" y="0" width="8" height="${H}" fill="var(--blue)" opacity=".25"/>
+    <rect x="0" y="${10 + fh + gy / 2 - 4}" width="${W}" height="8" fill="var(--blue)" opacity=".25"/>`;
+  S.fields.forEach(f => {
+    const p = pos(f), cw = fw / 6, ch = fh / 5;
+    S.cells[f.id].forEach((c, i) => { svg += `<rect x="${p.x + (i % 6) * cw}" y="${p.y + Math.floor(i / 6) * ch}" width="${cw - 1}" height="${ch - 1}" rx="2" fill="${cellColor(f, c, S.layer)}"/>`; });
+    svg += `<rect x="${p.x - 1}" y="${p.y - 1}" width="${fw + 2}" height="${fh + 2}" rx="4" fill="none" stroke="${f.irrigating ? 'var(--blue)' : 'var(--line)'}" stroke-width="2.5" ${f.irrigating ? 'stroke-dasharray="6 4"' : ''} style="cursor:pointer" onclick="S.selField='${f.id}';render()"/>`;
+    [[.25, .3], [.7, .55], [.4, .8]].forEach(([a, b]) => svg += `<circle cx="${p.x + a * fw}" cy="${p.y + b * fh}" r="3.5" fill="var(--ink)" stroke="#fff" stroke-width="1.5"/>`);
+    svg += `<text x="${p.x + 4}" y="${p.y + fh + 12}" font-size="10" fill="var(--mute)">${f.name}</text>`;
+  });
+  S.machines.forEach((m, i) => {
+    let x, y;
+    if (m.field && m.state !== 'idle') {
+      const f = fld(m.field), p = pos(f), t = S.tick;
+      if (m.id === 'drone') { x = p.x + fw / 2 + Math.cos(t / 2) * 45; y = p.y + fh / 2 + Math.sin(t / 2) * 35; }
+      else { const row = Math.floor(m.progress / 8) % 5; const dir = row % 2 ? -1 : 1; const along = (m.progress % 8) / 8; x = p.x + 8 + (dir > 0 ? along : 1 - along) * (fw - 16); y = p.y + 12 + row * (fh / 5); }
+    } else { x = W / 2 + (i - 1.5) * 20; y = H + 6; }
+    svg += `<text x="${x}" y="${y}" font-size="18" text-anchor="middle" dominant-baseline="middle">${m.icon}</text>`;
+  });
+  svg += `<text x="${W / 2}" y="${H + 16}" font-size="9" text-anchor="middle" fill="var(--mute)">charging bay</text></svg>`;
+  const sel = S.selField && fld(S.selField);
+  const here = sel ? S.machines.filter(m => m.field === sel.id && m.state !== 'idle') : [];
+  return `<div class="seg">${['moisture', 'ndvi', 'plain'].map(l => `<button class="btn ${S.layer === l ? 'on' : ''}" onclick="S.layer='${l}';render()">${{ moisture: 'Moisture', ndvi: 'Plant health', plain: 'Plain' }[l]}</button>`).join('')}</div>
+    <div class="card" style="padding:8px">${svg}</div>
+    ${sel ? `<div class="card"><div class="row"><b>${sel.name}</b><span class="pill">${sel.crop}</span></div>
+      <div class="row" style="margin-top:8px"><span>Moisture</span><b>${sel.moist.toFixed(0)}% / ${sel.target}%</b></div>
+      <div class="row"><span>Plant health</span><b>${sel.ndvi.toFixed(2)}</b></div>
+      <div class="muted" style="margin-top:6px">Working here: ${here.length ? here.map(m => m.name).join(', ') : 'nobody'}</div>
+      <div class="btns">${sel.irrigating ? `<button class="btn" onclick="stopIrrig('${sel.id}');render()">Stop irrigation</button>` : `<button class="btn b" onclick="startIrrig('${sel.id}');render()">Start irrigation</button>`}</div></div>`
+      : '<div class="muted" style="text-align:center">Tap a field outline for details. Layout and moisture patterns are sample data.</div>'}`;
+}
+
+function viewAssistant() {
+  const chips = ['Which field needs water?', 'Irrigate Orchard Row', 'Fleet status', 'Stop all irrigation'];
+  return `<div class="chat" id="chat">${S.chat.map(m => `<div class="msg ${m.who}">${m.text}</div>`).join('')}</div>
+    <div class="chips">${chips.map(c => `<button onclick="ask('${c}')">${c}</button>`).join('')}</div><div style="height:56px"></div>
+    <div class="compose"><input id="q" placeholder="Ask or give a command" onkeydown="if(event.key==='Enter')ask()"><button class="btn p" onclick="ask()">Send</button></div>`;
+}
+function ask(text) {
+  const inp = $('#q'); const q = (text || (inp && inp.value) || '').trim(); if (!q) return;
+  S.chat.push({ who: 'u', text: q }); S.chat.push({ who: 'a', text: reply(q.toLowerCase()) });
+  render(); const c = $('#chat'); if (c) c.lastElementChild.scrollIntoView();
+}
+function reply(q) {
+  const target = S.fields.find(f => q.includes(f.name.toLowerCase()) || q.includes(f.name.split(' ')[1].toLowerCase()) || q.includes(f.crop.toLowerCase()));
+  if (/stop all/.test(q)) { S.fields.forEach(f => f.irrigating = false); addLog('Stopped all irrigation (chat)'); return 'All irrigation stopped.'; }
+  if (/irrigat|water/.test(q) && /start|irrigate|turn on/.test(q) && target) { startIrrig(target.id); return `Started irrigating ${target.name}. Needs about ${waterNeed(target)} m³.`; }
+  if (/stop/.test(q) && target) { stopIrrig(target.id); return `Stopped irrigation on ${target.name}.`; }
+  if (/which|need|dry|water/.test(q)) {
+    const dry = [...S.fields].sort((a, b) => (a.moist - a.target) - (b.moist - b.target))[0];
+    return `${dry.name} needs water most: ${dry.moist.toFixed(0)}% against a ${dry.target}% target. Say "Irrigate ${dry.name}" and I'll start.`;
+  }
+  if (/fleet|machine|tractor|drone|sprayer|rover|status/.test(q)) return S.machines.map(m => `${m.name}: ${m.task} (${m.progress.toFixed(0)}%, ${m.unit.toLowerCase()} ${m.energy.toFixed(0)}%)`).join('<br>');
+  if (/weather|rain/.test(q)) return `${S.weather.rain}% chance of rain at ${S.weather.rainAt}, ${S.weather.temp}°C.`;
+  if (target) return `${target.name}: moisture ${target.moist.toFixed(0)}% (target ${target.target}%), plant health ${target.ndvi.toFixed(2)}.`;
+  return 'I can check field moisture, the fleet and the weather, or start and stop irrigation. Try "Which field needs water?"';
+}
+
+// ---------- shell ----------
+const TABS = [['today', '🏠', 'Today'], ['fields', '🌾', 'Fields'], ['map', '🗺️', 'Map'], ['fleet', '🚜', 'Fleet'], ['chat', '💬', 'Assistant']];
+function render() {
+  const typing = document.activeElement && document.activeElement.id === 'q';
+  const keep = typing ? $('#q').value : '';
+  $('#clock').textContent = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+  $('#mode').innerHTML = `<button class="${S.mode === 'ask' ? 'on' : ''}" onclick="setMode('ask')">Ask first</button><button class="${S.mode === 'auto' ? 'on' : ''}" onclick="setMode('auto')">Autopilot</button>`;
+  $('#nav').innerHTML = TABS.map(([k, i, l]) => `<button class="${S.tab === k ? 'on' : ''}" onclick="S.tab='${k}';render()"><span class="ic">${i}</span>${l}</button>`).join('');
+  if (S.mode === 'auto' && S.decisions.length) S.decisions.slice().forEach(d => resolve(d.id, true));
+  const v = { today: viewToday, fields: viewFields, map: viewMap, fleet: viewFleet, chat: viewAssistant }[S.tab]();
+  const m = $('#view'); const top = m.scrollTop;
+  if (S.tab === 'chat' && typing) return; // don't rebuild the chat while the user is typing
+  m.innerHTML = v; m.scrollTop = top;
+}
+render();
+</script>
+</body>
+</html>
